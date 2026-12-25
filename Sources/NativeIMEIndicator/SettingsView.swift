@@ -103,7 +103,7 @@ struct SettingsView: View {
                 Toggle("启用输入状态指示", isOn: $settings.configuration.isEnabled)
                 Toggle("在文本光标附近显示", isOn: $settings.configuration.caret.isEnabled)
                 Toggle("在鼠标指针附近显示", isOn: $settings.configuration.mouse.isEnabled)
-                Text("同时开启时优先跟随文本光标；无法取得光标位置时自动回退到鼠标指针。")
+                Text("同时开启时优先跟随文本光标；无法取得精确光标时先定位到输入区域左侧，再由鼠标指示兜底。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

@@ -143,6 +143,12 @@ func testPlacementAndCoordinateConversion() throws {
             == CGPoint(x: 42, y: 76),
         "Mouse placement"
     )
+    try expect(
+        IndicatorPlacement.controlFallbackCaretRect(
+            for: CGRect(x: 2_683, y: 1_024, width: 618, height: 36)
+        ) == CGRect(x: 2_695, y: 1_034, width: 1, height: 16),
+        "Control-frame caret fallback"
+    )
 }
 
 func testConfigurationDefaultsAndNormalization() throws {

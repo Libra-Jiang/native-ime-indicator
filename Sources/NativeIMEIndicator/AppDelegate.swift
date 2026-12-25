@@ -227,6 +227,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             updateStatusIcon()
             updateMenu()
         }
+        if ["zh", "ja", "ko"].contains(state.languageCode),
+           !state.sourceID.isEmpty,
+           settingsStore.configuration.autoSwitch.lastUsedNativeSourceID != state.sourceID {
+            var configuration = settingsStore.configuration
+            configuration.autoSwitch.lastUsedNativeSourceID = state.sourceID
+            settingsStore.configuration = configuration
+        }
     }
 
     private func refreshCatalog() {

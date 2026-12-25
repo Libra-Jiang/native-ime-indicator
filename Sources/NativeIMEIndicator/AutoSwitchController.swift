@@ -35,6 +35,9 @@ final class AutoSwitchController {
             reset()
             return nil
         }
+        if lastNativeSourceID == nil {
+            lastNativeSourceID = configuration.autoSwitch.lastUsedNativeSourceID
+        }
         if ["zh", "ja", "ko"].contains(currentState.languageCode),
            !currentState.sourceID.isEmpty {
             lastNativeSourceID = currentState.sourceID
@@ -163,9 +166,10 @@ final class AutoSwitchController {
            }) {
             return match
         }
-        if let lastNativeSourceID,
+        if let rememberedNativeSourceID = lastNativeSourceID
+            ?? configuration.autoSwitch.lastUsedNativeSourceID,
            let previous = sources.first(where: {
-               $0.id == lastNativeSourceID
+               $0.id == rememberedNativeSourceID
                    && nativeLanguages.contains($0.languageCode)
            }) {
             return previous

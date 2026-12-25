@@ -33,6 +33,7 @@ enum Diagnostics {
         print("accessibility_trusted=\(AXIsProcessTrusted())")
         print("login_item_status=\(LoginItemManager.statusDescription)")
         print("focused_editable=\(caretSnapshot.isEditableTextFocused)")
+        print("caret_geometry_approximate=\(caretSnapshot.isApproximate)")
         if let rect = caretSnapshot.quartzRect {
             print(
                 "caret_rect_quartz=\(Int(rect.minX.rounded())),"

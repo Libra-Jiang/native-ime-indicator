@@ -1,4 +1,14 @@
-# Native IME Indicator v1.0.0
+# Native IME Indicator v1.0.1
+
+## v1.0.1
+
+- 修复 Codex 等 Chromium / Electron 应用的系统级 `AXFocusedUIElement` 查询失败：现在优先按前台应用读取焦点控件，并保留系统级回退。
+- 精确光标范围不可用或返回零矩形时，改用可编辑输入区域的 AX 边框定位指示球，避免仅开启光标模式时完全隐藏。
+- 修复透明覆盖窗在副屏不显示的问题：改为每块屏幕独立透明面板，并用原生 `NSView.draw` 绘制圆点。
+- 自动记住最近使用的本地输入源，应用重启后优先恢复该输入源。
+- 新增针对输入区域回退位置的回归测试。
+
+## v1.0.0
 
 首个公开版本：用 Swift / AppKit 原生实现的 macOS 输入法与 Caps Lock 状态指示器。
 

@@ -1,75 +1,90 @@
 import AppKit
 import IMEIndicatorCore
-import QuartzCore
+
+private final class IndicatorDotView: NSView {
+    var fillColor = NSColor.clear {
+        didSet {
+            needsDisplay = true
+        }
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        fillColor.setFill()
+        NSBezierPath(ovalIn: bounds).fill()
+    }
+}
 
 @MainActor
 final class OverlayController {
-    private var panel: NSPanel?
-    private var dotLayer: CALayer?
-    private var overlayFrame = CGRect.null
+    private struct PanelEntry {
+        let panel: NSPanel
+        let dotView: IndicatorDotView
+    }
+
+    private var entries: [String: PanelEntry] = [:]
 
     func show(color: RGBAColor, center: CGPoint, diameter: Double) {
-        let screensFrame = NSScreen.screens.reduce(CGRect.null) { partial, screen in
-            partial.isNull ? screen.frame : partial.union(screen.frame)
-        }
-        guard !screensFrame.isNull,
-              screensFrame.contains(center),
+        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(center) }),
               diameter > 0,
               color.alpha > 0 else {
             hide()
             return
         }
 
-        ensurePanel(frame: screensFrame)
-        guard let panel, let dotLayer else {
-            return
-        }
-
+        let targetKey = screenKey(screen)
+        let entry = panelEntry(for: screen)
+        let dotView = entry.dotView
         let localCenter = CGPoint(
-            x: center.x - panel.frame.minX,
-            y: center.y - panel.frame.minY
+            x: center.x - screen.frame.minX,
+            y: center.y - screen.frame.minY
         )
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        dotLayer.bounds = CGRect(x: 0, y: 0, width: diameter, height: diameter)
-        dotLayer.position = localCenter
-        dotLayer.cornerRadius = diameter / 2
-        dotLayer.backgroundColor = NSColor(
+        dotView.frame = CGRect(
+            x: localCenter.x - diameter / 2,
+            y: localCenter.y - diameter / 2,
+            width: diameter,
+            height: diameter
+        )
+        dotView.fillColor = NSColor(
             srgbRed: color.red,
             green: color.green,
             blue: color.blue,
             alpha: color.alpha
-        ).cgColor
-        dotLayer.isHidden = false
-        CATransaction.commit()
+        )
+        dotView.isHidden = false
+        dotView.needsDisplay = true
 
-        if !panel.isVisible {
-            panel.orderFrontRegardless()
+        for (key, other) in entries where key != targetKey {
+            other.dotView.isHidden = true
+            other.panel.orderOut(nil)
         }
+        if !entry.panel.isVisible {
+            entry.panel.orderFrontRegardless()
+        }
+        entry.panel.displayIfNeeded()
     }
 
     func hide() {
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        dotLayer?.isHidden = true
-        CATransaction.commit()
+        for entry in entries.values {
+            entry.dotView.isHidden = true
+            entry.panel.orderOut(nil)
+        }
     }
 
     func invalidateScreens() {
-        panel?.orderOut(nil)
-        panel = nil
-        dotLayer = nil
-        overlayFrame = .null
+        for entry in entries.values {
+            entry.panel.orderOut(nil)
+        }
+        entries.removeAll()
     }
 
-    private func ensurePanel(frame: CGRect) {
-        if panel != nil, overlayFrame.equalTo(frame) {
-            return
+    private func panelEntry(for screen: NSScreen) -> PanelEntry {
+        let key = screenKey(screen)
+        if let existing = entries[key] {
+            return existing
         }
-        panel?.orderOut(nil)
 
         let newPanel = NSPanel(
-            contentRect: frame,
+            contentRect: screen.frame,
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -89,16 +104,21 @@ final class OverlayController {
             .ignoresCycle
         ]
 
-        let rootView = NSView(frame: CGRect(origin: .zero, size: frame.size))
-        rootView.wantsLayer = true
-        let layer = CALayer()
-        layer.isHidden = true
-        layer.zPosition = 1
-        rootView.layer?.addSublayer(layer)
+        let rootView = NSView(
+            frame: CGRect(origin: .zero, size: screen.frame.size)
+        )
+        let indicatorView = IndicatorDotView(frame: .zero)
+        indicatorView.isHidden = true
+        rootView.addSubview(indicatorView)
         newPanel.contentView = rootView
 
-        panel = newPanel
-        dotLayer = layer
-        overlayFrame = frame
+        let entry = PanelEntry(panel: newPanel, dotView: indicatorView)
+        entries[key] = entry
+        return entry
+    }
+
+    private func screenKey(_ screen: NSScreen) -> String {
+        let frame = screen.frame
+        return "\(frame.minX),\(frame.minY),\(frame.width),\(frame.height)"
     }
 }

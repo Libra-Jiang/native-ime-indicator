@@ -1,3 +1,4 @@
+import AppKit
 import ApplicationServices
 import CoreGraphics
 import Foundation
@@ -6,8 +7,13 @@ import IMEIndicatorCore
 struct CaretSnapshot {
     var quartzRect: CGRect?
     var isEditableTextFocused: Bool
+    var isApproximate: Bool
 
-    static let empty = CaretSnapshot(quartzRect: nil, isEditableTextFocused: false)
+    static let empty = CaretSnapshot(
+        quartzRect: nil,
+        isEditableTextFocused: false,
+        isApproximate: false
+    )
 }
 
 final class AccessibilityCaretLocator {
@@ -41,17 +47,46 @@ final class AccessibilityCaretLocator {
             return .empty
         }
 
-        guard let range = selectedRange(focusedElement),
-              let rect = caretRect(in: focusedElement, selectedRange: range) else {
-            return CaretSnapshot(quartzRect: nil, isEditableTextFocused: true)
+        if let range = selectedRange(focusedElement),
+           let rect = caretRect(in: focusedElement, selectedRange: range) {
+            return CaretSnapshot(
+                quartzRect: rect,
+                isEditableTextFocused: true,
+                isApproximate: false
+            )
         }
-        return CaretSnapshot(quartzRect: rect, isEditableTextFocused: true)
+        if let frame = elementFrame(focusedElement),
+           let rect = IndicatorPlacement.controlFallbackCaretRect(for: frame) {
+            return CaretSnapshot(
+                quartzRect: rect,
+                isEditableTextFocused: true,
+                isApproximate: true
+            )
+        }
+        return CaretSnapshot(
+            quartzRect: nil,
+            isEditableTextFocused: true,
+            isApproximate: false
+        )
     }
 
     private func focusedElement() -> AXUIElement? {
+        if let application = NSWorkspace.shared.frontmostApplication {
+            let applicationElement = AXUIElementCreateApplication(
+                application.processIdentifier
+            )
+            AXUIElementSetMessagingTimeout(applicationElement, 0.12)
+            if let element = focusedElement(in: applicationElement) {
+                return element
+            }
+        }
+        return focusedElement(in: systemWideElement)
+    }
+
+    private func focusedElement(in container: AXUIElement) -> AXUIElement? {
         var rawValue: CFTypeRef?
         guard AXUIElementCopyAttributeValue(
-            systemWideElement,
+            container,
             kAXFocusedUIElementAttribute as CFString,
             &rawValue
         ) == .success,
@@ -60,6 +95,42 @@ final class AccessibilityCaretLocator {
             return nil
         }
         return unsafeBitCast(rawValue, to: AXUIElement.self)
+    }
+
+    private func elementFrame(_ element: AXUIElement) -> CGRect? {
+        if let rawValue = attribute(element, "AXFrame"),
+           CFGetTypeID(rawValue) == AXValueGetTypeID() {
+            var rect = CGRect.zero
+            if AXValueGetValue(
+                unsafeBitCast(rawValue, to: AXValue.self),
+                .cgRect,
+                &rect
+            ) {
+                return rect
+            }
+        }
+
+        guard let positionValue = attribute(element, kAXPositionAttribute),
+              let sizeValue = attribute(element, kAXSizeAttribute),
+              CFGetTypeID(positionValue) == AXValueGetTypeID(),
+              CFGetTypeID(sizeValue) == AXValueGetTypeID() else {
+            return nil
+        }
+        var position = CGPoint.zero
+        var size = CGSize.zero
+        guard AXValueGetValue(
+            unsafeBitCast(positionValue, to: AXValue.self),
+            .cgPoint,
+            &position
+        ),
+              AXValueGetValue(
+                  unsafeBitCast(sizeValue, to: AXValue.self),
+                  .cgSize,
+                  &size
+              ) else {
+            return nil
+        }
+        return CGRect(origin: position, size: size)
     }
 
     private func selectedRange(_ element: AXUIElement) -> CFRange? {

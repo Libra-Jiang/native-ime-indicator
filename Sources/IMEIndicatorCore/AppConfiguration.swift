@@ -39,6 +39,7 @@ public struct AutoSwitchConfiguration: Codable, Equatable, Sendable {
     public var exclude: [String]
     public var preferredNativeSourceID: String?
     public var preferredEnglishSourceID: String?
+    public var lastUsedNativeSourceID: String?
 
     public init(
         isEnabled: Bool,
@@ -46,7 +47,8 @@ public struct AutoSwitchConfiguration: Codable, Equatable, Sendable {
         match: [String],
         exclude: [String],
         preferredNativeSourceID: String? = nil,
-        preferredEnglishSourceID: String? = nil
+        preferredEnglishSourceID: String? = nil,
+        lastUsedNativeSourceID: String? = nil
     ) {
         self.isEnabled = isEnabled
         self.enterNative = enterNative
@@ -54,6 +56,7 @@ public struct AutoSwitchConfiguration: Codable, Equatable, Sendable {
         self.exclude = exclude
         self.preferredNativeSourceID = preferredNativeSourceID
         self.preferredEnglishSourceID = preferredEnglishSourceID
+        self.lastUsedNativeSourceID = lastUsedNativeSourceID
     }
 
     public func allows(appName: String, bundleIdentifier: String) -> Bool {
